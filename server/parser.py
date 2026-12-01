@@ -26,14 +26,14 @@ _WRAP_KEYS = ("result", "output", "Output", "data", "content", "text", "answer")
 
 def parse_workflow_payload(payload):
     if not isinstance(payload, dict):
-        raise ValueError("工作流返回无法识别")
+        raise ValueError("识别结果无法解析")
     code = payload.get("code", 0)
     if code not in (0, "0", None):
-        message = payload.get("msg") or payload.get("message") or "工作流执行失败"
+        message = payload.get("msg") or payload.get("message") or "识别失败"
         raise ValueError(message)
     nutrition = unwrap(payload.get("data"), 0)
     if not nutrition:
-        raise ValueError("工作流没有返回可识别的内容")
+        raise ValueError("没有识别到可解析的内容")
     nutrition["debug_url"] = payload.get("debug_url") or ""
     return nutrition
 
@@ -54,16 +54,8 @@ def unwrap(data, depth):
             return _from_text(text)
         return unwrap(parsed, depth + 1)
     if isinstance(data, list):
-        if data and isinstance(data[0], dict) and (
-            "execute_status" in data[0] or "output" in data[0]
-        ):
-            return _from_history_item(data[0], depth)
         return normalize({"foods": data})
     if isinstance(data, dict):
-        if "execute_status" in data:
-            return _from_history_item(data, depth)
-        if data.get("execute_id") and not _looks_like_nutrition(data):
-            raise ValueError("工作流仍在异步执行，请稍后重试，或把 COZE_IS_ASYNC 设为 1")
         if _looks_like_nutrition(data):
             return normalize(data)
         for key in _WRAP_KEYS:
@@ -107,15 +99,6 @@ def normalize(data):
         "summary": summary,
         "tips": tips,
     }
-
-
-def _from_history_item(item, depth):
-    status = str(item.get("execute_status") or "")
-    if status and status.lower() not in ("success",):
-        if status.lower() == "running":
-            raise ValueError("工作流仍在运行")
-        raise ValueError(item.get("error_message") or "工作流执行失败")
-    return unwrap(item.get("output") or item.get("data"), depth + 1)
 
 
 def _looks_like_nutrition(data):

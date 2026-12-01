@@ -1,20 +1,24 @@
 # 膳识
 
-上传一张食物图片，识别图里的食物和热量。前端用 uni-app，同一套页面可以发布成 H5 和微信小程序。大模型不写在客户端里，图片由 Python 服务转交给扣子（Coze）工作流。
+上传一张食物图片，识别图里的食物和热量。前端用 uni-app，同一套页面可以发布成 H5 和微信小程序。大模型不写在客户端里，图片由 Python 服务转交给火山方舟大模型识别。
 
 这是第一版，还没有已发布的旧客户端。后面如果改接口，只增加字段，不要改掉或删掉现有字段：`id`、`image_url`、`foods`、`total_calories_kcal`、`summary`、`tips`、`debug_url`、`created_at`。`foods` 里的字段同样保持：`name`、`weight_g`、`calories_kcal`、`protein_g`、`fat_g`、`carb_g`、`confidence`。
 
 ## 目录
 
 - `src/`：uni-app 页面
-- `server/`：接收图片、调用 Coze、把结果写入 SQLite
+- `server/`：接收图片、调用火山方舟、把结果写入 SQLite
 - `tests/test_identify_flow.py`：接口和数据库交叉验证
 
-## 配置 Coze 工作流
+## 配置火山方舟
 
-1. 在扣子里新建工作流并发布。
-2. 开始节点增加一个图片参数，名字要和 `COZE_IMAGE_PARAM` 一致，默认是 `image`。
-3. 接一个能看图的模型节点。建议让模型只输出下面这种 JSON：
+1. 在[火山方舟控制台](https://console.volcengine.com/ark)开通服务，创建一个 API Key。
+2. 创建一个支持视觉的接入点（Endpoint），拿到接入点 ID（形如 `ep-xxxxxxxx`）。也可以直接使用模型名，例如 `doubao-1.5-vision-pro-32k`。
+3. 复制 `server/.env.example` 为 `server/.env`，填入：
+   - `ARK_API_KEY`：火山方舟 API Key
+   - `ARK_MODEL`：接入点 ID 或模型名
+
+服务调用火山方舟的 OpenAI 兼容接口（`/chat/completions`），把图片以 base64 内嵌在消息里，由视觉模型识别。内置提示词会让模型只输出下面这种 JSON：
 
 ```json
 {
@@ -35,13 +39,9 @@
 }
 ```
 
-4. 结束节点把这段 JSON 放到输出参数 `output` 或 `result`。服务也会尝试从纯文本、Markdown 代码块和中文字段里解析。
-5. 在扣子开放平台创建个人访问令牌，权限需要能上传文件并运行该工作流。
-6. 复制 `server/.env.example` 为 `server/.env`，填入 `COZE_API_TOKEN` 和 `COZE_WORKFLOW_ID`。
+服务也会尝试从纯文本、Markdown 代码块和中文字段里解析。想自定义识别要求时，在 `.env` 里设置 `ARK_SYSTEM_PROMPT`。
 
-图片参数默认按字符串传递：`"{\"file_id\":\"...\"}"`。如果工作流要求对象，把 `COZE_IMAGE_VALUE_STYLE` 改成 `object`。工作流运行很久时，把 `COZE_IS_ASYNC` 设为 `1`。
-
-还没配好令牌、只想先看页面时，把 `COZE_MOCK` 设为 `1`。这时不会请求 Coze，接口返回一份固定示例，结果里的建议会标明这是模拟数据。
+还没配好 Key、只想先看页面时，把 `ARK_MOCK` 设为 `1`。这时不会请求火山方舟，接口返回一份固定示例，结果里的建议会标明这是模拟数据。
 
 ## 启动服务
 
@@ -55,7 +55,7 @@ cp server/.env.example server/.env
 python -m uvicorn server.main:app --host 0.0.0.0 --port 8000
 ```
 
-令牌只放在服务端。不要写进小程序代码。
+API Key 只放在服务端。不要写进小程序代码。
 
 ## Docker 部署
 
@@ -156,4 +156,4 @@ source server/.venv/bin/activate
 python3 tests/test_identify_flow.py
 ```
 
-脚本使用模拟模式，不会请求 Coze。它会写入临时 SQLite，并用另一条 SQL 连接核对接口结果；结束时把数据库文件恢复成运行前的内容。参数写在脚本的默认值里：数据库是 `tests/tmp_food_cal.db`，图片目录是 `tests/tmp_uploads`。
+脚本使用模拟模式，不会请求火山方舟。它会写入临时 SQLite，并用另一条 SQL 连接核对接口结果；结束时把数据库文件恢复成运行前的内容。参数写在脚本的默认值里：数据库是 `tests/tmp_food_cal.db`，图片目录是 `tests/tmp_uploads`。

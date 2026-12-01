@@ -25,7 +25,7 @@
       </view>
 
       <view v-if="record.status !== 'processing' && record.status !== 'failed' && foods.length === 0" class="note">
-        <text class="note-text">这次没有拆出分项。如果上面是一段原文，请让 Coze 结束节点按约定输出 JSON。</text>
+        <text class="note-text">这次没有拆出分项。如果上面是一段原文，请检查模型提示词，让它按约定输出 JSON。</text>
       </view>
 
       <view v-for="(food, index) in foods" :key="index" class="food">

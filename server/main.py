@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .coze_client import CozeError, recognize
+from .ark_client import ArkError, recognize
 from .config import get_settings
 from .db import (
     create_session,
@@ -71,11 +71,11 @@ def create_app():
     @app.get("/api/health")
     def health():
         current = app.state.settings
-        configured = bool(current["coze_api_token"] and current["coze_workflow_id"])
+        configured = bool(current["ark_api_key"] and current["ark_model"])
         return {
             "status": "ok",
-            "coze_configured": configured,
-            "mock": current["coze_mock"],
+            "ark_configured": configured,
+            "mock": current["ark_mock"],
         }
 
     @app.post("/api/register")
@@ -424,7 +424,7 @@ def _read_nutrition(settings, stored_name):
 def _nutrition_from_file(settings, stored_name):
     try:
         return _read_nutrition(settings, stored_name)
-    except (CozeError, ValueError) as exc:
+    except (ArkError, ValueError) as exc:
         _remove_upload(settings["upload_dir"], "/uploads/" + stored_name)
         raise HTTPException(status_code=502, detail=str(exc))
     except Exception:
@@ -435,7 +435,7 @@ def _nutrition_from_file(settings, stored_name):
 def _failure_text(exc):
     if isinstance(exc, HTTPException) and isinstance(exc.detail, str) and exc.detail.strip():
         return exc.detail.strip()[:80]
-    if isinstance(exc, (CozeError, ValueError)) and str(exc).strip():
+    if isinstance(exc, (ArkError, ValueError)) and str(exc).strip():
         return str(exc).strip()[:80]
     return "识别失败"
 

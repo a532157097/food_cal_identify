@@ -169,7 +169,7 @@ def check_parser():
     wrapped = parse_workflow_payload(
         {
             "code": 0,
-            "debug_url": "https://www.coze.cn/work_flow?execute_id=1",
+            "debug_url": "https://ark.cn-beijing.volces.com/request/1",
             "data": json.dumps({"output": json.dumps(nutrition, ensure_ascii=False)}, ensure_ascii=False),
         }
     )
@@ -265,22 +265,18 @@ def check_parser():
     print("解析用例通过")
 
 
-def check_image_parameter():
-    from server.coze_client import CozeError, build_image_value, recognize
+def check_ark_parameter():
+    from server.ark_client import ArkError, recognize
 
-    string_value = build_image_value("file-1", "json_string")
-    expect(json.loads(string_value)["file_id"] == "file-1", "图片参数字符串格式不正确")
-    object_value = build_image_value("file-2", "object")
-    expect(object_value["file_id"] == "file-2", "图片参数对象格式不正确")
     try:
         recognize(
-            {"coze_mock": False, "coze_api_token": "", "coze_workflow_id": ""},
+            {"ark_mock": False, "ark_api_key": "", "ark_model": ""},
             Path("missing.jpg"),
         )
-        raise AssertionError("未配置 Coze 时应该失败")
-    except CozeError as exc:
-        expect("COZE_API_TOKEN" in str(exc), "缺少配置时的提示不完整")
-    print("Coze 参数用例通过")
+        raise AssertionError("未配置火山方舟时应该失败")
+    except ArkError as exc:
+        expect("ARK_API_KEY" in str(exc), "缺少配置时的提示不完整")
+    print("火山方舟参数用例通过")
 
 
 def check_legacy_database():
@@ -682,10 +678,10 @@ def check_api(db_path):
         expect(count_rows(db_path) == rows_before_submit, "清理后数据库条数没有回到提交前")
         expect(not submit_image.exists(), "清理后提交的图片还在")
 
-        from server.coze_client import CozeError
+        from server.ark_client import ArkError
 
         def fail_recognize(settings, image_path):
-            raise CozeError("工作流超时")
+            raise ArkError("识别超时")
 
         original_recognize = server_main.recognize
         server_main.recognize = fail_recognize
@@ -703,7 +699,7 @@ def check_api(db_path):
         expect(failed_row is not None, "识别失败后记录被删掉了")
         expect(failed_row["status"] == "failed", "识别失败后状态不正确")
         expect(failed_row["user_id"] == alice["id"], "失败记录没有记到对应用户名下")
-        expect(failed_row["summary"] == "工作流超时", "失败原因没有留在记录里")
+        expect(failed_row["summary"] == "识别超时", "失败原因没有留在记录里")
         expect(failed_row["total_calories_kcal"] is None, "失败记录不应该有热量")
         failed_image = Path(os.environ["FOOD_UPLOAD_DIR"]) / Path(failed_row["image_path"]).name
         expect(failed_image.is_file(), "识别失败后图片被删掉了")
@@ -767,7 +763,7 @@ def check_api(db_path):
         expect(count_rows(db_path) == rows_before_submit, "清理苹果照片后数据库条数没有回到提交前")
 
         def fail_page_recognize(settings, image_path):
-            raise CozeError("工作流超时")
+            raise ArkError("识别超时")
 
         original_page_recognize = server_main.recognize
         server_main.recognize = fail_page_recognize
@@ -784,7 +780,7 @@ def check_api(db_path):
         failed_page_id = failed_page.json()["id"]
         failed_page_row = query_row(db_path, failed_page_id)
         expect(failed_page_row["status"] == "failed", "页面识别失败后状态不正确")
-        expect(failed_page_row["summary"] == "工作流超时", "页面识别失败原因没有留在记录里")
+        expect(failed_page_row["summary"] == "识别超时", "页面识别失败原因没有留在记录里")
         expect(failed_page_row["total_calories_kcal"] is None, "页面识别失败不应该有热量")
         failed_page_image = Path(os.environ["FOOD_UPLOAD_DIR"]) / Path(failed_page_row["image_path"]).name
         expect(failed_page_image.is_file(), "页面识别失败后图片被删掉了")
@@ -794,20 +790,20 @@ def check_api(db_path):
         expect(count_rows(db_path) == rows_before_submit, "清理页面失败记录后数据库条数没有回到提交前")
 
         import httpx
-        import server.coze_client as coze_client
+        import server.ark_client as ark_client
 
-        original_once = coze_client._recognize_once
+        original_once = ark_client._recognize_once
         retry_calls = {"n": 0}
 
         def fail_twice_then_ok(settings, image_path):
             retry_calls["n"] += 1
             if retry_calls["n"] == 1:
-                raise CozeError("工作流超时")
+                raise ArkError("识别超时")
             if retry_calls["n"] == 2:
                 raise httpx.ConnectError("连接失败")
             return original_once(settings, image_path)
 
-        coze_client._recognize_once = fail_twice_then_ok
+        ark_client._recognize_once = fail_twice_then_ok
         try:
             recovered = client.post(
                 "/api/identify/submit",
@@ -815,7 +811,7 @@ def check_api(db_path):
                 files={"file": ("meal.png", png, "image/png")},
             )
         finally:
-            coze_client._recognize_once = original_once
+            ark_client._recognize_once = original_once
         expect(recovered.status_code == 200, "失败后重试的提交失败: %s" % recovered.text)
         recovered_id = recovered.json()["id"]
         recovered_row = query_row(db_path, recovered_id)
@@ -834,9 +830,9 @@ def check_api(db_path):
 
         def always_fail(settings, image_path):
             exhausted_calls["n"] += 1
-            raise CozeError("工作流超时")
+            raise ArkError("识别超时")
 
-        coze_client._recognize_once = always_fail
+        ark_client._recognize_once = always_fail
         try:
             exhausted = client.post(
                 "/api/identify/submit",
@@ -844,13 +840,13 @@ def check_api(db_path):
                 files={"file": ("meal.png", png, "image/png")},
             )
         finally:
-            coze_client._recognize_once = original_once
+            ark_client._recognize_once = original_once
         expect(exhausted.status_code == 200, "重试耗尽后不应该把记录丢掉: %s" % exhausted.text)
         exhausted_id = exhausted.json()["id"]
         exhausted_row = query_row(db_path, exhausted_id)
         expect(exhausted_calls["n"] == 4, "接口失败没有重试满 3 次")
         expect(exhausted_row["status"] == "failed", "重试耗尽后状态不是失败")
-        expect(exhausted_row["summary"] == "工作流超时", "重试耗尽后的失败原因不对")
+        expect(exhausted_row["summary"] == "识别超时", "重试耗尽后的失败原因不对")
         expect(exhausted_row["total_calories_kcal"] is None, "重试耗尽后不应该有热量")
         exhausted_image = Path(os.environ["FOOD_UPLOAD_DIR"]) / Path(exhausted_row["image_path"]).name
         expect(exhausted_image.is_file(), "重试耗尽后图片被删掉了")
@@ -865,7 +861,7 @@ def check_api(db_path):
             empty_calls["n"] += 1
             return {"code": 0, "data": "[]", "debug_url": "", "msg": ""}
 
-        coze_client._recognize_once = empty_foods
+        ark_client._recognize_once = empty_foods
         try:
             empty_result = client.post(
                 "/api/identify/submit",
@@ -873,7 +869,7 @@ def check_api(db_path):
                 files={"file": ("meal.png", png, "image/png")},
             )
         finally:
-            coze_client._recognize_once = original_once
+            ark_client._recognize_once = original_once
         expect(empty_result.status_code == 200, "空列表提交失败: %s" % empty_result.text)
         empty_id = empty_result.json()["id"]
         empty_row = query_row(db_path, empty_id)
@@ -904,13 +900,13 @@ def main(argv=None):
     before_bytes = db_path.read_bytes() if db_path.exists() else None
     os.environ["FOOD_DB_PATH"] = str(db_path)
     os.environ["FOOD_UPLOAD_DIR"] = str(upload_dir)
-    os.environ["COZE_MOCK"] = "1"
-    os.environ["COZE_API_TOKEN"] = ""
-    os.environ["COZE_WORKFLOW_ID"] = ""
+    os.environ["ARK_MOCK"] = "1"
+    os.environ["ARK_API_KEY"] = ""
+    os.environ["ARK_MODEL"] = ""
 
     try:
         check_parser()
-        check_image_parameter()
+        check_ark_parameter()
         check_legacy_database()
         check_api(db_path)
     finally:

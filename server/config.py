@@ -26,19 +26,18 @@ def _flag(name, default="0"):
 def get_settings():
     _load_env_file()
     try:
-        timeout = float(os.environ.get("COZE_TIMEOUT_SECONDS", "120"))
+        timeout = float(os.environ.get("ARK_TIMEOUT_SECONDS", "120"))
     except ValueError:
         timeout = 120.0
-    style = os.environ.get("COZE_IMAGE_VALUE_STYLE", "json_string").strip() or "json_string"
     return {
         "db_path": os.environ.get("FOOD_DB_PATH", str(SERVER_DIR / "data" / "food.db")),
         "upload_dir": os.environ.get("FOOD_UPLOAD_DIR", str(SERVER_DIR / "uploads")),
-        "coze_api_base": os.environ.get("COZE_API_BASE", "https://api.coze.cn").rstrip("/"),
-        "coze_api_token": os.environ.get("COZE_API_TOKEN", "").strip(),
-        "coze_workflow_id": os.environ.get("COZE_WORKFLOW_ID", "").strip(),
-        "coze_image_param": os.environ.get("COZE_IMAGE_PARAM", "image").strip() or "image",
-        "coze_image_value_style": style,
-        "coze_timeout": timeout,
-        "coze_is_async": _flag("COZE_IS_ASYNC"),
-        "coze_mock": _flag("COZE_MOCK"),
+        "ark_api_base": os.environ.get(
+            "ARK_API_BASE", "https://ark.cn-beijing.volces.com/api/v3"
+        ).rstrip("/"),
+        "ark_api_key": os.environ.get("ARK_API_KEY", "").strip(),
+        "ark_model": os.environ.get("ARK_MODEL", "").strip(),
+        "ark_system_prompt": os.environ.get("ARK_SYSTEM_PROMPT", "").strip(),
+        "ark_timeout": timeout,
+        "ark_mock": _flag("ARK_MOCK"),
     }

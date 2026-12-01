@@ -43,7 +43,7 @@
       <text class="primary-text">{{ loading ? '正在识别…' : '识别热量' }}</text>
     </view>
     <text v-if="errorText" class="error">{{ errorText }}</text>
-    <text v-else class="hint">图片会交给你配置的 Coze 工作流，由其中的视觉模型估算食物和热量。</text>
+    <text v-else class="hint">图片会交给你配置的火山方舟视觉模型，估算食物和热量。</text>
 
     <view class="today-card">
       <text class="today-label">今日合计</text>
